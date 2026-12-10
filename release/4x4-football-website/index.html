@@ -3,12 +3,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preload" as="image" href="./webgl/ui/team-tunnel.webp">
-<link rel="stylesheet" href="./webgl/ui/team-menu.css">
-<link rel="stylesheet" href="./webgl/ui/main-menu.css">
-<link rel="stylesheet" href="./webgl/ui/tournament-menu.css">
-<link rel="stylesheet" href="./webgl/ui/match-ui.css">
-<link rel="stylesheet" href="./webgl/ui/button-effects.css">
-<link rel="stylesheet" href="./webgl/ui/widescreen.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="./webgl/ui/team-menu.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="./webgl/ui/main-menu.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="./webgl/ui/tournament-menu.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="./webgl/ui/match-ui.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="./webgl/ui/button-effects.css">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="./webgl/ui/widescreen.css">
 <title>4x4 Football</title>
 <style>
   html,body{margin:0;min-height:100%;background:#111820;color:#e5edf4;font:16px system-ui}
@@ -31,6 +31,16 @@
   #game-loading .loading-spinner{width:32px;height:32px;margin:auto;border:3px solid #34414e;border-top-color:#4bd7df;border-radius:50%;animation:loading-spin .8s linear infinite}
   @keyframes loading-spin{to{transform:rotate(360deg)}}
   @media(prefers-reduced-motion:reduce){#game-loading .loading-spinner{animation:none}}
+  #boot-ui{position:absolute;inset:0;z-index:6;display:grid;place-items:center;background:linear-gradient(#09120ee6,#101614e8),url('./webgl/ui/match-tunnel.webp') center/cover #0b1410;color:white;border-top:3px solid #00ff66;font-family:Arial,sans-serif}
+  #boot-ui[hidden]{display:none}.boot-card{text-align:center;width:75%;max-width:600px}
+  .boot-card .boot-logo{display:block;width:90%;max-width:500px;height:auto;margin:0 auto 30px;animation:logo-arrive 900ms ease-out both}
+  .boot-track{position:relative;height:5px;background:#35453d;margin:0 auto 18px;width:75%;overflow:hidden}
+  .boot-track i{display:block;height:100%;width:0;background:#00ff66;transition:width .18s linear}
+  .boot-track:after{content:"";position:absolute;inset:0 auto 0 -30%;width:30%;background:linear-gradient(90deg,transparent,#baffd6,transparent);animation:boot-activity 1.3s linear infinite}
+  .boot-status{font-size:13px;letter-spacing:2px;display:block;min-height:32px}
+  @keyframes boot-activity{to{left:100%}}
+  @keyframes logo-arrive{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  @media(prefers-reduced-motion:reduce){.boot-card .boot-logo,.boot-track:after{animation:none}}
 </style>
 <main>
   <div id="game-shell"><div id="game"><section id="boot-ui" aria-label="Loading 4x4 Football"><div class="boot-card"><img class="boot-logo" src="./webgl/ui/boot-logo.webp?v=clean-edge-2" alt="4x4 Football" fetchpriority="high"><div class="boot-track" role="progressbar" aria-label="Loading game" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div><strong class="boot-status">LOADING GAME · 0%</strong></div></section></div></div>
@@ -40,17 +50,7 @@
   <details><summary>Graphics diagnostics</summary><pre id="graphics" style="white-space:pre-wrap">Waiting for renderer…</pre></details>
   </div>
 </main>
-<script>
-  // Paint zero once, then quickly fill the initial startup segment.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    const track=document.querySelector('#boot-ui .boot-track');
-    if(!track || Number(track.getAttribute('aria-valuenow'))>0)return;
-    track.setAttribute('aria-valuenow','20');
-    const fill=track.querySelector('i');fill.style.transition='width 150ms ease-out';fill.style.width='20%';
-    document.querySelector('#boot-ui .boot-status').textContent='LOADING GAME · 20%';
-  }));
-</script>
-<script src="./vendor/ruffle-gpu/ruffle.js"></script>
+<script src="./webgl/ui/startup-loader.js"></script>
 <script>
   window.addEventListener('DOMContentLoaded', async () => {
     const status = document.querySelector('#status');
@@ -78,6 +78,8 @@
       memoryLabel.textContent = `JS heap: ${mb.toFixed(1)} MB · sample range ${Math.min(...heapSamples).toFixed(1)}–${Math.max(...heapSamples).toFixed(1)} MB · elapsed ${Math.floor((performance.now()-started)/1000)} s (excludes WASM/GPU memory)`;
     }, 5000);
     try {
+      await window.soccerStartup.runtime;
+      window.soccerStartup.phase('PREPARING GRAPHICS');
       const native = new URLSearchParams(location.search).get('engine') !== 'legacy';
       if(false)document.querySelector('#boot-ui')?.remove();
       shell.classList.toggle('webgl-widescreen',native);
@@ -88,6 +90,7 @@
         await import('./webgl/ui/main-menu.js');
         await import('./webgl/ui/tournament-menu.js'); await import('./webgl/ui/match-ui.js'); await import('./webgl/ui/boot-ui.js');
       }
+      window.soccerStartup.phase('STARTING ENGINE');
       const player = window.RufflePlayer.newest().createPlayer();
       player.tabIndex = 0;
       // Space is the handbrake while the player has focus; prevent page scrolling.
@@ -135,6 +138,7 @@
       status.textContent = 'Click the game to focus. Use the in-game instructions for controls.';
     } catch(error) {
       const failure=document.createElement('div');failure.setAttribute('role','alert');failure.style.cssText='position:absolute;inset:0;z-index:100;background:#141a18;color:white;padding:32px;font:16px Arial';failure.textContent='Game could not load: '+error.message+'. Check that all game folders were uploaded and JavaScript/WebAssembly files are served correctly.';shell.append(failure);
+      window.soccerStartup?.fail(error);
       console.error(error);
     }
   });
